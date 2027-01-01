@@ -10,22 +10,54 @@ load_dotenv(override=True)
 
 MODEL_NAME = "gpt-5.4-mini"
 
-openai = OpenAI()
+system = [{"role": "system", "content": TWIN_SYSTEM_PROMPT}]
+
+MODEL_NAME = "gpt-5.4-mini"
+
+
 
 system = [{"role": "system", "content": TWIN_SYSTEM_PROMPT}]
 
 
+
 def chat(message, history):
-    messages = system + history + [{"role": "user", "content": message}]
-    response = openai.chat.completions.create(model=MODEL_NAME, messages=messages, tools=tools)
+    api_key = os.environ.get("OPENAI_API_KEY")
+
+    if not api_key:
+        return (
+            "Your Digital Twin is online, but AI chat is temporarily "
+            "unavailable because the OpenAI API key is not configured."
+        )
+
+    openai = OpenAI(api_key=api_key)
+
+    messages = system + history + [
+        {"role": "user", "content": message}
+    ]
+
+    response = openai.chat.completions.create(
+        model=MODEL_NAME,
+        messages=messages,
+        tools=tools
+    )
+
     while response.choices[0].finish_reason == "tool_calls":
-        message = response.choices[0].message
-        tool_calls = message.tool_calls
+        assistant_message = response.choices[0].message
+        tool_calls = assistant_message.tool_calls
+
         results = handle_tool_calls(tool_calls)
-        messages.append(message)
+
+        messages.append(assistant_message)
         messages.extend(results)
-        response = openai.chat.completions.create(model=MODEL_NAME, messages=messages, tools=tools)
+
+        response = openai.chat.completions.create(
+            model=MODEL_NAME,
+            messages=messages,
+            tools=tools
+        )
+
     return response.choices[0].message.content
+
 
 
 if __name__ == "__main__":
